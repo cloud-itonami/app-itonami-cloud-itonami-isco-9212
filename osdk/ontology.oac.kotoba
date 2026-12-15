@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isco-9212
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.livestockfarmschedulinglogistics.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isco-9212")
+  (:iri-base "https://itonami.cloud/ns/livestock-farm-scheduling-logistics#")
+
+  (class :livestock-farm-scheduling-logistics/CrewMember
+    (:extends [:kotoba/Resource])
+    (:implements [:livestock-farm-scheduling-logistics/DomainGovernedArtifact])
+    (:primary-key :livestock-farm-scheduling-logistics/entityId)
+    (:required [:livestock-farm-scheduling-logistics/entityId :livestock-farm-scheduling-logistics/givenName :livestock-farm-scheduling-logistics/familyName :livestock-farm-scheduling-logistics/iscoCode :livestock-farm-scheduling-logistics/hireDate :livestock-farm-scheduling-logistics/activeStatus])
+    (:invariant "A crew member may not be assigned to more than one active task at the same scheduled time.")
+    (:meaning "governor"))
+
+  (class :livestock-farm-scheduling-logistics/FarmTask
+    (:extends [:kotoba/Resource])
+    (:implements [:livestock-farm-scheduling-logistics/DomainGovernedArtifact])
+    (:primary-key :livestock-farm-scheduling-logistics/entityId)
+    (:required [:livestock-farm-scheduling-logistics/entityId :livestock-farm-scheduling-logistics/taskTitle :livestock-farm-scheduling-logistics/taskCategory :livestock-farm-scheduling-logistics/estimatedDurationMinutes :livestock-farm-scheduling-logistics/priorityLevel :livestock-farm-scheduling-logistics/scheduledStart])
+    (:invariant "Supply orders must be placed at least 48 hours before the earliest task that depends on them.")
+    (:meaning "advisor"))
+
+  (class :livestock-farm-scheduling-logistics/SupplyOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:livestock-farm-scheduling-logistics/DomainGovernedArtifact])
+    (:primary-key :livestock-farm-scheduling-logistics/entityId)
+    (:required [:livestock-farm-scheduling-logistics/entityId :livestock-farm-scheduling-logistics/orderReference :livestock-farm-scheduling-logistics/supplyCategory :livestock-farm-scheduling-logistics/totalCost :livestock-farm-scheduling-logistics/orderedAt :livestock-farm-scheduling-logistics/fulfilled])
+    (:invariant "No decision may transition to :commit state without passing :ok? check or receiving human approval.")
+    (:meaning "governor"))
+
+  (class :livestock-farm-scheduling-logistics/GovernorDecision
+    (:extends [:kotoba/Resource])
+    (:implements [:livestock-farm-scheduling-logistics/DomainGovernedArtifact])
+    (:primary-key :livestock-farm-scheduling-logistics/entityId)
+    (:required [:livestock-farm-scheduling-logistics/entityId :livestock-farm-scheduling-logistics/decisionState :livestock-farm-scheduling-logistics/governorVersion :livestock-farm-scheduling-logistics/decidedAt :livestock-farm-scheduling-logistics/humanApprovalRequired :livestock-farm-scheduling-logistics/auditHash])
+    (:invariant "Milking tasks must not overlap with veterinary procedures on the same animal within a 2-hour window.")
+    (:meaning "governor"))
+
+  (class :livestock-farm-scheduling-logistics/AdvisorRecommendation
+    (:extends [:kotoba/Resource])
+    (:implements [:livestock-farm-scheduling-logistics/DomainGovernedArtifact])
+    (:primary-key :livestock-farm-scheduling-logistics/entityId)
+    (:required [:livestock-farm-scheduling-logistics/entityId :livestock-farm-scheduling-logistics/recommendationText :livestock-farm-scheduling-logistics/confidenceScore :livestock-farm-scheduling-logistics/generatedAt :livestock-farm-scheduling-logistics/sourceActor])
+    (:invariant "Every governor decision must carry a non-empty auditHash; decisions without audit evidence are rejected.")
+    (:meaning "governor"))
+
+  (class :livestock-farm-scheduling-logistics/PhysicalAiMeasurement
+    (:extends [:kotoba/Resource])
+    (:implements [:livestock-farm-scheduling-logistics/DomainGovernedArtifact])
+    (:primary-key :livestock-farm-scheduling-logistics/entityId)
+    (:required [:livestock-farm-scheduling-logistics/entityId :livestock-farm-scheduling-logistics/sensorType :livestock-farm-scheduling-logistics/measuredValue :livestock-farm-scheduling-logistics/unitOfMeasure :livestock-farm-scheduling-logistics/measuredAt :livestock-farm-scheduling-logistics/evidenceHash])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A measurement record from the physai-isco-9212 Hermes profile for robotics-based farm monitoring."))
+
+  (relation :livestock-farm-scheduling-logistics/assignedTask
+    (:from :livestock-farm-scheduling-logistics/CrewMember)
+    (:to :livestock-farm-scheduling-logistics/FarmTask)
+    (:foreign-key :livestock-farm-scheduling-logistics/entityId))
+
+  (relation :livestock-farm-scheduling-logistics/governedDecision
+    (:from :livestock-farm-scheduling-logistics/AdvisorRecommendation)
+    (:to :livestock-farm-scheduling-logistics/GovernorDecision)
+    (:foreign-key :livestock-farm-scheduling-logistics/entityId))
+
+  (relation :livestock-farm-scheduling-logistics/supplyForTask
+    (:from :livestock-farm-scheduling-logistics/SupplyOrder)
+    (:to :livestock-farm-scheduling-logistics/FarmTask)
+    (:foreign-key :livestock-farm-scheduling-logistics/entityId))
+
+  (relation :livestock-farm-scheduling-logistics/measuredBySensor
+    (:from :livestock-farm-scheduling-logistics/PhysicalAiMeasurement)
+    (:to :livestock-farm-scheduling-logistics/GovernorDecision)
+    (:foreign-key :livestock-farm-scheduling-logistics/entityId))
+
+  (relation :livestock-farm-scheduling-logistics/crewAssignedToOrder
+    (:from :livestock-farm-scheduling-logistics/CrewMember)
+    (:to :livestock-farm-scheduling-logistics/SupplyOrder)
+    (:foreign-key :livestock-farm-scheduling-logistics/entityId))
+
+  (action :livestock-farm-scheduling-logistics/assign-crew-to-task
+    (:target :livestock-farm-scheduling-logistics/FarmTask)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Assigns a crew member to a farm task and updates the task's scheduling state."))
+
+  (action :livestock-farm-scheduling-logistics/submit-governor-review
+    (:target :livestock-farm-scheduling-logistics/GovernorDecision)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Submits an advisor recommendation for governor review under the itonami actor pipeline."))
+
+  (action :livestock-farm-scheduling-logistics/approve-supply-order
+    (:target :livestock-farm-scheduling-logistics/SupplyOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Approves a pending supply order and transitions it to fulfilled status."))
+
+  (action :livestock-farm-scheduling-logistics/record-physical-ai-measurement
+    (:target :livestock-farm-scheduling-logistics/PhysicalAiMeasurement)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Records a new sensor measurement from the physai-isco-9212 Hermes profile."))
+
+  (action :livestock-farm-scheduling-logistics/escalate-decision
+    (:target :livestock-farm-scheduling-logistics/GovernorDecision)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Escalates a governor decision to human-in-the-loop approval when hard constraints are violated."))
+
+)
