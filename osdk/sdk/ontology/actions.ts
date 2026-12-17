@@ -1,5 +1,3 @@
-export { approveSupplyOrder } from './actions/approveSupplyOrder.js';
-export { assignCrewToTask } from './actions/assignCrewToTask.js';
-export { escalateDecision } from './actions/escalateDecision.js';
-export { recordPhysicalAiMeasurement } from './actions/recordPhysicalAiMeasurement.js';
-export { submitGovernorReview } from './actions/submitGovernorReview.js';
+export { confirmTaxonomyScheme } from './actions/confirmTaxonomyScheme.js';
+export { recordCrosswalkEdge } from './actions/recordCrosswalkEdge.js';
+export { registerConceptNode } from './actions/registerConceptNode.js';
